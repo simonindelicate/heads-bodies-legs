@@ -16,7 +16,24 @@
   --red:#d9402e;
   --pencil:#9aa1ab;
   --tape:rgba(243,219,132,.8);
+  --dots:rgba(35,38,46,.045);
+  --flapbg:#ece6d4;
+  --shadow:rgba(35,38,46,.14);
   --wobble:255px 18px 225px 18px / 18px 225px 18px 255px;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --paper:#191b21;
+  --card:#23262e;
+  --ink:#e9e4d6;
+  --biro:#8fa0ff;
+  --red:#ff7a66;
+  --pencil:#7c828c;
+  --tape:rgba(243,219,132,.45);
+  --dots:rgba(233,228,214,.05);
+  --flapbg:#2b2e38;
+  --shadow:rgba(0,0,0,.45);
+  color-scheme:dark;
 }
 *{box-sizing:border-box;margin:0}
 html{background:var(--paper)}
@@ -24,7 +41,7 @@ body{
   font-family:"Space Mono",monospace;
   color:var(--ink);
   background:
-    radial-gradient(rgba(35,38,46,.045) 1px, transparent 1.4px);
+    radial-gradient(var(--dots) 1px, transparent 1.4px);
   background-size:22px 22px;
   min-height:100vh;
   padding:24px 16px 80px;
@@ -46,7 +63,8 @@ h1 em{font-style:normal;color:var(--red)}
   transform:rotate(-.4deg);
 }
 
-nav{display:flex;gap:22px;margin-bottom:26px}
+nav{display:flex;gap:22px;margin-bottom:26px;align-items:baseline}
+nav #theme{margin-left:auto;font-size:13px;color:var(--pencil)}
 nav button{
   font:inherit;font-size:15px;
   background:none;border:none;padding:0;
@@ -67,10 +85,10 @@ nav button.on{
 }
 
 /* the folded strip: your third of the paper, neighbours folded away */
-.card{filter:drop-shadow(2px 4px 0 rgba(35,38,46,.14))}
+.card{filter:drop-shadow(2px 4px 0 var(--shadow))}
 .flap{
   height:22px;
-  background:#ece6d4;
+  background:var(--flapbg);
   border:2px solid var(--ink);
   position:relative;
 }
@@ -84,7 +102,7 @@ nav button.on{
 .flap[hidden]{display:none}
 .pad{
   position:relative;
-  aspect-ratio:3/1;
+  aspect-ratio:2/1;
   border:2px solid var(--ink);
   background:#fff;
   touch-action:none;
@@ -115,6 +133,7 @@ nav button.on{
   border:2px solid var(--ink);border-radius:var(--wobble);
   padding:6px 12px;
 }
+.wordbtn.on{background:var(--ink);color:var(--card)}
 .wordbtn:disabled{opacity:.45;cursor:default}
 .gap{flex:1}
 
@@ -142,20 +161,25 @@ nav button.on{
 figure.char{
   position:relative;width:min(100%,420px);margin:0 auto;
   transform:rotate(var(--tilt,0deg));
-  filter:drop-shadow(2px 4px 0 rgba(35,38,46,.14));
+  filter:drop-shadow(2px 4px 0 var(--shadow));
 }
+figure.char .seg{position:relative}
+figure.char .seg+.seg{margin-top:-2px}
 figure.char img{
-  display:block;width:100%;aspect-ratio:3/1;
+  display:block;width:100%;height:auto;
+  /* old parts are 3:1, newer ones 2:1 — use each image's own ratio,
+     3:1 only as a pre-load placeholder */
+  aspect-ratio:auto 3/1;
   background:#fff;border:2px solid var(--ink);
 }
-figure.char img+img{margin-top:-2px}
-figure.char .tape{
-  position:absolute;width:54px;height:16px;background:var(--tape);
+/* tape straddles each seam, wherever the mixed part heights put it */
+figure.char .seg+.seg::after{
+  content:"";position:absolute;top:-8px;left:50%;
+  width:54px;height:16px;background:var(--tape);
   border:1px solid rgba(35,38,46,.25);
-  left:50%;
 }
-.tape.t1{top:calc(33.333% - 8px);transform:translateX(-140%) rotate(-6deg)}
-.tape.t2{top:calc(66.666% - 8px);transform:translateX(40%) rotate(5deg)}
+figure.char .seg:nth-child(2)::after{transform:translateX(-140%) rotate(-6deg)}
+figure.char .seg:nth-child(3)::after{transform:translateX(40%) rotate(5deg)}
 
 .note{font-size:14px;color:var(--ink);opacity:.75;transform:rotate(-.3deg)}
 #more{margin:30px auto 0;display:block}
@@ -167,6 +191,11 @@ section[hidden]{display:none}
   figure.char:hover{transform:rotate(0deg) scale(1.01)}
 }
 </style>
+<script>
+document.documentElement.dataset.theme =
+  localStorage.getItem("hbl-theme") ||
+  (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
 </head>
 <body>
 <main>
@@ -177,6 +206,7 @@ section[hidden]{display:none}
     <button id="nav-draw" class="on">Draw</button>
     <button id="nav-gallery">Characters</button>
     <button id="nav-mine">Yours</button>
+    <button id="theme" aria-label="switch between light and dark mode"></button>
   </nav>
 
   <section id="view-draw">
@@ -184,8 +214,8 @@ section[hidden]{display:none}
     <div class="card">
       <div class="flap top" id="flap-top" hidden></div>
       <div class="pad">
-        <canvas id="cv" width="1080" height="360"></canvas>
-        <canvas id="guides" width="1080" height="360"></canvas>
+        <canvas id="cv" width="1080" height="540"></canvas>
+        <canvas id="guides" width="1080" height="540"></canvas>
       </div>
       <div class="flap bottom" id="flap-bottom" hidden></div>
     </div>
@@ -196,6 +226,7 @@ section[hidden]{display:none}
       <button class="nib" data-size="18" aria-label="thick pen"><i style="width:16px;height:16px"></i></button>
       <span class="gap"></span>
       <button class="wordbtn" id="eraser">Eraser</button>
+      <button class="wordbtn" id="fill">Fill</button>
       <button class="wordbtn" id="undo">Undo</button>
       <button class="wordbtn" id="clear">Start over</button>
     </div>
@@ -229,14 +260,16 @@ let who = localStorage.getItem("hbl-who");
 if (!who) { who = crypto.randomUUID(); localStorage.setItem("hbl-who", who); }
 
 /* ---------- drawing ---------- */
-const cv = $("cv"), ctx = cv.getContext("2d");
+const cv = $("cv"), ctx = cv.getContext("2d", { willReadFrequently: true });
 const gd = $("guides"), gctx = gd.getContext("2d");
-let strokes = [], cur = null;
-let tool = { color: PALETTE[0], size: 4, eraser: false };
+let ops = [], cur = null, base = null; // base = pixels of every committed op
+let tool = { color: PALETTE[0], size: 4, mode: "pen" };
 let part = null;
 
 function blank(){ ctx.fillStyle = "#fff"; ctx.fillRect(0,0,cv.width,cv.height); }
-blank();
+function snap(){ base = ctx.getImageData(0,0,cv.width,cv.height); }
+function restore(){ base ? ctx.putImageData(base,0,0) : blank(); }
+blank(); snap();
 
 function pt(e){
   const r = cv.getBoundingClientRect();
@@ -255,24 +288,80 @@ function stroke(s){
   if (p.length>1) ctx.lineTo(p.at(-1).x, p.at(-1).y);
   ctx.stroke();
 }
-function redraw(){ blank(); strokes.forEach(stroke); }
+function replayAll(){
+  blank();
+  for (const op of ops) op.type === "fill" ? doFill(op) : stroke(op);
+  snap();
+}
+
+/* pull each new point part-way toward where the pointer really is:
+   an exponential moving average that irons out hand jitter */
+function addPoint(raw){
+  const last = cur.pts.at(-1);
+  const x = last.x + (raw.x - last.x) * 0.35;
+  const y = last.y + (raw.y - last.y) * 0.35;
+  if (Math.hypot(x - last.x, y - last.y) < 2) return;
+  cur.pts.push({ x, y });
+}
+
+function hexRGB(h){ return [1,3,5].map(i => parseInt(h.slice(i, i+2), 16)); }
+function doFill(op){
+  const W = cv.width, H = cv.height;
+  const img = ctx.getImageData(0,0,W,H), d = img.data;
+  const sx = Math.min(W-1, Math.max(0, Math.round(op.x)));
+  const sy = Math.min(H-1, Math.max(0, Math.round(op.y)));
+  const [fr,fg,fb] = hexRGB(op.color);
+  const s = (sy*W+sx)*4, sr = d[s], sg = d[s+1], sb = d[s+2];
+  if (Math.abs(sr-fr)+Math.abs(sg-fg)+Math.abs(sb-fb) < 12) return false; // already that colour
+  const tol = 40;
+  const mask = new Uint8Array(W*H);
+  const q = [sy*W+sx]; mask[sy*W+sx] = 1;
+  while (q.length){
+    const p = q.pop(), x = p%W, i = p*4;
+    if (Math.abs(d[i]-sr)>tol || Math.abs(d[i+1]-sg)>tol || Math.abs(d[i+2]-sb)>tol){
+      mask[p] = 2; continue; // boundary, not part of the pool
+    }
+    if (x>0   && !mask[p-1]){ mask[p-1]=1; q.push(p-1); }
+    if (x<W-1 && !mask[p+1]){ mask[p+1]=1; q.push(p+1); }
+    if (p>=W  && !mask[p-W]){ mask[p-W]=1; q.push(p-W); }
+    if (p<W*(H-1) && !mask[p+W]){ mask[p+W]=1; q.push(p+W); }
+  }
+  for (let p=0; p<W*H; p++){
+    if (mask[p] !== 1 && mask[p] !== 2) continue; // 2 = one px into the
+    const i = p*4;                                // edge, hides halos
+    d[i]=fr; d[i+1]=fg; d[i+2]=fb; d[i+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  return true;
+}
 
 cv.addEventListener("pointerdown", e=>{
-  e.preventDefault(); cv.setPointerCapture(e.pointerId);
-  cur = { color: tool.eraser ? "#fff" : tool.color,
-          size: tool.eraser ? 34 : tool.size, pts:[pt(e)] };
+  e.preventDefault();
+  const p = pt(e);
+  if (tool.mode === "fill"){
+    const op = { type:"fill", x:p.x, y:p.y, color:tool.color };
+    if (doFill(op)){ ops.push(op); snap(); }
+    return;
+  }
+  cv.setPointerCapture(e.pointerId);
+  cur = { type:"stroke",
+          color: tool.mode === "eraser" ? "#fff" : tool.color,
+          size:  tool.mode === "eraser" ? 34 : tool.size, pts:[p] };
   stroke(cur);
 });
 cv.addEventListener("pointermove", e=>{
   if (!cur) return;
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-  for (const ev of evs) cur.pts.push(pt(ev));
-  redrawLive();
+  for (const ev of evs) addPoint(pt(ev));
+  restore(); stroke(cur);
 });
-function redrawLive(){ redraw(); if (cur) stroke(cur); }
-const finish = ()=>{ if (cur){ strokes.push(cur); cur=null; } };
-cv.addEventListener("pointerup", finish);
-cv.addEventListener("pointercancel", ()=>{ cur=null; redraw(); });
+cv.addEventListener("pointerup", e=>{
+  if (!cur) return;
+  cur.pts.push(pt(e)); // land exactly where the pointer lifted
+  restore(); stroke(cur);
+  ops.push(cur); cur = null; snap();
+});
+cv.addEventListener("pointercancel", ()=>{ cur = null; restore(); });
 
 /* ---------- guides ---------- */
 function tick(x, top){
@@ -303,13 +392,19 @@ function drawGuides(p){
 
 /* ---------- tools ---------- */
 const toolsEl = $("tools");
+function setMode(m){
+  tool.mode = m;
+  $("eraser").classList.toggle("on", m === "eraser");
+  $("fill").classList.toggle("on", m === "fill");
+}
 PALETTE.forEach((c,i)=>{
   const b = document.createElement("button");
   b.className = "swatch" + (i===0 ? " on" : "");
   b.style.setProperty("--c", c);
   b.setAttribute("aria-label", "pen colour " + c);
   b.onclick = ()=>{
-    tool.color = c; tool.eraser = false;
+    tool.color = c;
+    if (tool.mode === "eraser") setMode("pen"); // picking a colour keeps fill mode
     document.querySelectorAll(".swatch").forEach(s=>s.classList.remove("on"));
     b.classList.add("on");
   };
@@ -317,19 +412,33 @@ PALETTE.forEach((c,i)=>{
 });
 document.querySelectorAll(".nib").forEach(b=>{
   b.onclick = ()=>{
-    tool.size = +b.dataset.size; tool.eraser = false;
+    tool.size = +b.dataset.size; setMode("pen");
     document.querySelectorAll(".nib").forEach(n=>n.classList.remove("on"));
     b.classList.add("on");
   };
 });
-$("eraser").onclick = ()=>{ tool.eraser = !tool.eraser; };
-$("undo").onclick = ()=>{ strokes.pop(); redraw(); };
-$("clear").onclick = ()=>{ strokes = []; redraw(); };
+$("eraser").onclick = ()=>setMode(tool.mode === "eraser" ? "pen" : "eraser");
+$("fill").onclick = ()=>setMode(tool.mode === "fill" ? "pen" : "fill");
+$("undo").onclick = ()=>{ ops.pop(); replayAll(); };
+$("clear").onclick = ()=>{ ops = []; replayAll(); };
+
+/* ---------- theme ---------- */
+function paintThemeBtn(){
+  $("theme").textContent =
+    document.documentElement.dataset.theme === "dark" ? "☀ light" : "☾ dark";
+}
+paintThemeBtn();
+$("theme").onclick = ()=>{
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("hbl-theme", t);
+  paintThemeBtn();
+};
 
 /* ---------- assign & submit ---------- */
 async function assign(){
   $("brief").textContent = "…";
-  strokes = []; redraw(); $("result").innerHTML = "";
+  ops = []; replayAll(); $("result").innerHTML = "";
   $("send").disabled = false; $("send").textContent = "Add it to the pile";
   try{
     const r = await fetch("/api/assign").then(r=>r.json());
@@ -340,10 +449,10 @@ async function assign(){
 }
 
 $("send").onclick = async ()=>{
-  if (!strokes.length){ $("brief").textContent = "It's blank. " + BRIEFS[part]; return; }
+  if (!ops.length){ $("brief").textContent = "It's blank. " + BRIEFS[part]; return; }
   const btn = $("send");
   btn.disabled = true; btn.textContent = "Filing…";
-  redraw();
+  restore();
   try{
     const res = await fetch("/api/submit", {
       method:"POST",
@@ -376,13 +485,13 @@ function charEl(c){
   f.className = "char";
   f.style.setProperty("--tilt", ((Math.random()*2-1)*1.3).toFixed(2)+"deg");
   for (const k of ["head","body","legs"]){
+    const seg = document.createElement("div");
+    seg.className = "seg";
     const img = document.createElement("img");
     img.src = c[k]; img.alt = ""; img.loading = "lazy";
-    f.appendChild(img);
+    seg.appendChild(img);
+    f.appendChild(seg);
   }
-  const t1 = document.createElement("span"); t1.className = "tape t1";
-  const t2 = document.createElement("span"); t2.className = "tape t2";
-  f.append(t1, t2);
   return f;
 }
 

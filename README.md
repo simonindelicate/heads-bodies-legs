@@ -26,4 +26,5 @@ Contributor identity is a `crypto.randomUUID()` in localStorage — anonymous, p
 ## Caveats
 
 - Blobs has no transactions: two simultaneous submits could, rarely, both claim the same pending part. The stakes are one duplicated body part in the gallery; the loser's delete is a no-op.
-- Image cap is ~1.1 MB decoded; line-art PNGs at 1080×360 come in far under that.
+- Image cap is ~1.1 MB decoded; line-art PNGs at 1080×540 come in far under that.
+- Parts drawn before the canvas grew are 1080×360; the gallery renders each part at its own aspect ratio, so old and new parts stack together fine.
