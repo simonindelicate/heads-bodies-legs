@@ -4,6 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Heads, Bodies &amp; Legs</title>
+<meta name="description" content="An exquisite-corpse drawing game. Draw one third of a stranger — three strangers make a character.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://headsbodieslegs.netlify.app/">
+<meta name="theme-color" id="metatheme" content="#f5f1e6">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Heads, Bodies &amp; Legs">
+<meta property="og:title" content="Heads, Bodies &amp; Legs">
+<meta property="og:description" content="Draw one third of a stranger. Three strangers make a character.">
+<meta property="og:url" content="https://headsbodieslegs.netlify.app/">
+<meta property="og:image" content="https://headsbodieslegs.netlify.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A character drawn by three strangers in three taped-together panels: a blue head, a red body, green legs.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Space+Mono:ital@0;1&display=swap" rel="stylesheet">
@@ -195,6 +209,13 @@ section[hidden]{display:none}
 document.documentElement.dataset.theme =
   localStorage.getItem("hbl-theme") ||
   (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+<script>
+function syncMetaTheme(){
+  document.getElementById("metatheme").content =
+    document.documentElement.dataset.theme === "dark" ? "#191b21" : "#f5f1e6";
+}
+syncMetaTheme();
 </script>
 </head>
 <body>
@@ -432,7 +453,7 @@ $("theme").onclick = ()=>{
   const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = t;
   localStorage.setItem("hbl-theme", t);
-  paintThemeBtn();
+  paintThemeBtn(); syncMetaTheme();
 };
 
 /* ---------- assign & submit ---------- */
