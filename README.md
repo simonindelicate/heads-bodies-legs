@@ -9,7 +9,7 @@ npm install
 netlify deploy --prod
 ```
 
-Or push to a repo and connect it in the Netlify UI. No env vars, no build step — Blobs is zero-config on Netlify.
+Or push to a repo and connect it in the Netlify UI. No build step — Blobs is zero-config on Netlify. The game itself needs no env vars; only the optional Lab (below) does.
 
 Local: `netlify dev` (Blobs runs against a local sandbox).
 
@@ -22,6 +22,22 @@ Local: `netlify dev` (Blobs runs against a local sandbox).
 - `GET /api/img/{uuid}` — serves part PNGs, immutable-cached. Only completed characters ever expose these URLs, so in-progress parts can't be browsed.
 
 Contributor identity is a `crypto.randomUUID()` in localStorage — anonymous, per-browser.
+
+## The Lab (`/lab.html`)
+
+An experiment, deliberately not linked from the game. It lists finished characters and lets you send one to OpenAI's image-edit endpoint asking it to join the three parts into a single coherent figure while keeping the hand-drawn style. The prompt is an editable textarea on the page — that's the point of it, so you can iterate without redeploying.
+
+- `POST /join` — a [background function](https://docs.netlify.com/build/functions/background-functions/) (up to 15 minutes; image edits routinely outrun the 10s sync limit). Returns 202 immediately, so every outcome — success, upstream error, missing key, cap reached — is written to a `j/{charId}` record instead of being returned.
+- `GET /api/lab?ids=…` — polls those records; the page checks every 2s and also uses it to re-show joins from earlier visits.
+
+The page flattens the three parts into one PNG on a canvas before uploading, scaling the long edge to 1536 and snapping both edges to a multiple of 16 (what gpt-image wants, and it keeps input tokens down). Results are stored as ordinary `i/{uuid}` blobs and served through `/api/img/{uuid}`; the originals are never touched and the main gallery is unchanged.
+
+| Env var | Default | |
+|---|---|---|
+| `OPENAI_API_KEY` | — | Required. Without it the Lab reports the problem on the page and spends nothing. |
+| `LAB_DAILY_CAP` | `50` | Joins allowed per UTC day. The endpoint is public and each call costs money. |
+| `LAB_MODEL` | `gpt-image-2` | |
+| `LAB_SIZE` / `LAB_QUALITY` | unset | Omitted from the request unless set, so the model picks. |
 
 ## Caveats
 

@@ -141,6 +141,21 @@ export default async (req) => {
     });
   }
 
+  // ---- lab: status of AI join jobs, keyed by character id (see lab.html)
+  if (path === "lab") {
+    const ids = (url.searchParams.get("ids") || "")
+      .split(",")
+      .filter((x) => x.startsWith("c/"))
+      .slice(0, 24);
+    const jobs = {};
+    for (const id of ids) {
+      const rec = await s.get("j/" + id.replace(/\//g, "_"), { type: "json" });
+      if (!rec) continue;
+      jobs[id] = rec.status === "done" ? { ...rec, img: iurl(rec.img) } : rec;
+    }
+    return j({ jobs });
+  }
+
   // ---- characters this visitor contributed to
   if (path === "mine") {
     const who = url.searchParams.get("who") || "";
