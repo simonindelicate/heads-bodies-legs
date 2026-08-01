@@ -27,10 +27,11 @@ Contributor identity is a `crypto.randomUUID()` in localStorage — anonymous, p
 
 An experiment, deliberately not linked from the game. It lists finished characters and lets you send one to OpenAI's image-edit endpoint asking it to join the three parts into a single coherent figure while keeping the hand-drawn style. The prompt is an editable textarea on the page — that's the point of it, so you can iterate without redeploying.
 
-- `POST /join` — a [background function](https://docs.netlify.com/build/functions/background-functions/) (up to 15 minutes; image edits routinely outrun the 10s sync limit). Returns 202 immediately, so every outcome — success, upstream error, missing key, cap reached — is written to a `j/{charId}` record instead of being returned.
+- `POST /api/lab-upload` — takes the composited PNG and parks it at `t/{uuid}`. A sync function, so it gets the 6MB body limit.
+- `POST /join` — a [background function](https://docs.netlify.com/build/functions/background-functions/) (up to 15 minutes; image edits routinely outrun the 10s sync limit). It receives only `{id, imgKey, prompt}`. **Background functions are invoked asynchronously and so cap the request payload at 256KB** — a composited character blows straight through that, which is why the image is uploaded separately and only its key travels with the job. Returns 202 immediately, so every outcome — success, upstream error, missing key, cap reached — is written to a `j/{charId}` record instead of being returned.
 - `GET /api/lab?ids=…` — polls those records; the page checks every 2s and also uses it to re-show joins from earlier visits.
 
-The page flattens the three parts into one PNG on a canvas before uploading, scaling the long edge to 1536 and snapping both edges to a multiple of 16 (what gpt-image wants, and it keeps input tokens down). Results are stored as ordinary `i/{uuid}` blobs and served through `/api/img/{uuid}`; the originals are never touched and the main gallery is unchanged.
+The page flattens the three parts into one PNG on a canvas before uploading, scaling the long edge to 1536 and snapping both edges to a multiple of 16 (what gpt-image wants, and it keeps input tokens down). Results are stored as ordinary `i/{uuid}` blobs and served through `/api/img/{uuid}`; the originals are never touched and the main gallery is unchanged. The token `usage` the API reports is kept on the job record and shown under each result, so per-join cost is measured rather than guessed.
 
 | Env var | Default | |
 |---|---|---|

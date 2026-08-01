@@ -141,6 +141,29 @@ export default async (req) => {
     });
   }
 
+  // ---- lab: stash a composited character ahead of the join (see lab.html)
+  // this sync function accepts 6MB, but the background function that does the
+  // actual join is capped at a 256KB *request* payload, so the image can't
+  // travel with the job — only its key can
+  if (path === "lab-upload" && req.method === "POST") {
+    let body;
+    try {
+      body = await req.json();
+    } catch {
+      return j({ error: "bad request" }, 400);
+    }
+    const { img } = body || {};
+    if (
+      typeof img !== "string" ||
+      !img.startsWith("data:image/png;base64,") ||
+      img.length > 5_000_000
+    )
+      return j({ error: "bad image" }, 400);
+    const key = `t/${randomUUID()}`;
+    await s.set(key, Buffer.from(img.slice("data:image/png;base64,".length), "base64"));
+    return j({ key });
+  }
+
   // ---- lab: status of AI join jobs, keyed by character id (see lab.html)
   if (path === "lab") {
     const ids = (url.searchParams.get("ids") || "")

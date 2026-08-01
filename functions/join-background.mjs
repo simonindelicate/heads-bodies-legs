@@ -14,7 +14,6 @@ const jobKey = (id) => "j/" + id.replace(/\//g, "_");
 
 const MODEL = process.env.LAB_MODEL || "gpt-image-2";
 const DAILY_CAP = Number(process.env.LAB_DAILY_CAP || 50);
-const PREFIX = "data:image/png;base64,";
 
 export default async (req) => {
   const s = store();
@@ -31,14 +30,21 @@ export default async (req) => {
     id = typeof body?.id === "string" && body.id.startsWith("c/") ? body.id : null;
     if (!id) return new Response("bad id", { status: 400 });
 
-    const { img, prompt } = body;
-    if (typeof img !== "string" || !img.startsWith(PREFIX) || img.length > 8_000_000)
-      return fail("bad image", 400);
+    // only the key travels: this function is invoked asynchronously and so is
+    // capped at a 256KB request payload, well under a composited character
+    const { imgKey, prompt } = body;
+    if (typeof imgKey !== "string" || !/^t\/[0-9a-f-]{36}$/.test(imgKey))
+      return fail("bad image key", 400);
     if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 4000)
       return fail("bad prompt", 400);
 
     const key = process.env.OPENAI_API_KEY;
     if (!key) return fail("OPENAI_API_KEY is not set on this deploy.");
+
+    // fetch the upload before touching the cap, so a stale key costs no quota
+    const bytes = await s.get(imgKey, { type: "arrayBuffer" });
+    if (!bytes) return fail("the uploaded image went missing — try again", 400);
+    await s.delete(imgKey); // one-shot: a retry re-uploads
 
     // soft daily cap — this endpoint spends money and anyone can reach it
     const day = new Date().toISOString().slice(0, 10);
@@ -50,7 +56,6 @@ export default async (req) => {
 
     await s.setJSON(jobKey(id), { status: "pending", ts: Date.now() });
 
-    const bytes = Buffer.from(img.slice(PREFIX.length), "base64");
     const fd = new FormData();
     fd.append("model", MODEL);
     fd.append("image", new Blob([bytes], { type: "image/png" }), "character.png");
@@ -75,7 +80,15 @@ export default async (req) => {
 
     const outKey = `i/${randomUUID()}`;
     await s.set(outKey, Buffer.from(b64, "base64"));
-    await s.setJSON(jobKey(id), { status: "done", img: outKey, model: MODEL, ts: Date.now() });
+    // usage is what the bill is actually computed from — keep it so the page
+    // can show real numbers instead of an estimate
+    await s.setJSON(jobKey(id), {
+      status: "done",
+      img: outKey,
+      model: MODEL,
+      usage: out.usage || null,
+      ts: Date.now(),
+    });
 
     return new Response("ok");
   } catch (e) {

@@ -84,6 +84,7 @@ textarea{
   font-size:12px;color:var(--pencil);text-align:center;line-height:1.6;
 }
 .empty.bad{border-color:var(--red);color:var(--red)}
+.usage{font-size:11px;color:var(--pencil);margin-top:6px}
 .side .wordbtn{margin-top:10px}
 #more{margin:10px auto 0;display:block}
 #more[hidden]{display:none} /* the id rule above outranks the UA [hidden] rule */
@@ -221,7 +222,7 @@ function jobEl(c){
     d.textContent = text;
     slot.appendChild(d);
   };
-  const showImg = (src) => {
+  const showImg = (src, job) => {
     slot.innerHTML = "";
     const a = document.createElement("a");
     a.href = src; a.target = "_blank"; a.rel = "noopener";
@@ -229,6 +230,13 @@ function jobEl(c){
     img.src = src; img.alt = "AI-joined version of this character";
     a.appendChild(img);
     slot.appendChild(a);
+    const u = job?.usage;
+    if (u){
+      const p = document.createElement("p");
+      p.className = "usage";
+      p.textContent = `${job.model} · ${u.input_tokens ?? "?"} in / ${u.output_tokens ?? "?"} out tokens`;
+      slot.appendChild(p);
+    }
   };
 
   say("Not joined yet.");
@@ -238,14 +246,23 @@ function jobEl(c){
     say("Sending to the model. This usually takes 20–60 seconds.");
     try{
       const img = await composite(c);
+      // the image goes up through the sync endpoint (6MB); /join is invoked
+      // asynchronously and only accepts 256KB, so it just gets the key
+      const up = await fetch("/api/lab-upload", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ img }),
+      }).then(r => r.json());
+      if (!up.key) throw new Error(up.error || "couldn't upload the drawing");
+
       const r = await fetch("/join", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: c.id, img, prompt: $("prompt").value }),
+        body: JSON.stringify({ id: c.id, imgKey: up.key, prompt: $("prompt").value }),
       });
       if (!r.ok && r.status !== 202) throw new Error("couldn't start the job (HTTP " + r.status + ")");
       const job = await poll(c.id);
-      if (job.status === "done"){ showImg(job.img); btn.textContent = "Join it again"; }
+      if (job.status === "done"){ showImg(job.img, job); btn.textContent = "Join it again"; }
       else { say(job.error || "It failed.", true); btn.textContent = "Try again"; }
     }catch(e){
       say(String(e.message || e), true);
@@ -257,7 +274,7 @@ function jobEl(c){
   row.append(left, right);
   row._show = (job) => {
     if (!job) return;
-    if (job.status === "done"){ showImg(job.img); btn.textContent = "Join it again"; }
+    if (job.status === "done"){ showImg(job.img, job); btn.textContent = "Join it again"; }
     else if (job.status === "error"){ say(job.error || "It failed.", true); btn.textContent = "Try again"; }
   };
   return row;
