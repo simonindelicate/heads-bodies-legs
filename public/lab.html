@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Lab — Heads, Bodies &amp; Legs</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Space+Mono:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f5f1e6; --card:#fffdf6; --ink:#23262e; --biro:#2a3cb5; --red:#d9402e;
+  --pencil:#9aa1ab; --dots:rgba(35,38,46,.045); --shadow:rgba(35,38,46,.14);
+  --tape:rgba(243,219,132,.8);
+  --wobble:255px 18px 225px 18px / 18px 225px 18px 255px;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --paper:#191b21; --card:#23262e; --ink:#e9e4d6; --biro:#8fa0ff; --red:#ff7a66;
+  --pencil:#7c828c; --dots:rgba(233,228,214,.05); --shadow:rgba(0,0,0,.45);
+  --tape:rgba(243,219,132,.45);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0}
+html{background:var(--paper)}
+body{
+  font-family:"Space Mono",monospace;color:var(--ink);
+  background:radial-gradient(var(--dots) 1px, transparent 1.4px);
+  background-size:22px 22px;
+  min-height:100vh;padding:24px 16px 80px;
+}
+main{max-width:900px;margin:0 auto}
+h1{font-family:"Gochi Hand",cursive;font-size:clamp(34px,7vw,48px);line-height:.95;transform:rotate(-1.2deg)}
+h1 em{font-style:normal;color:var(--red)}
+.strap{margin:10px 0 6px;font-size:13px}
+.warn{font-size:12px;color:var(--pencil);margin-bottom:22px}
+a{color:var(--biro)}
+
+.wordbtn{
+  font:inherit;font-size:13px;cursor:pointer;
+  background:var(--card);color:var(--ink);
+  border:2px solid var(--ink);border-radius:var(--wobble);padding:6px 12px;
+}
+.wordbtn:disabled{opacity:.45;cursor:default}
+.wordbtn:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+
+.panel{
+  border:2px solid var(--ink);background:var(--card);
+  border-radius:var(--wobble);padding:16px;margin-bottom:30px;
+  filter:drop-shadow(2px 4px 0 var(--shadow));
+}
+.panel h2{font-family:"Gochi Hand",cursive;font-size:24px;font-weight:normal;margin-bottom:4px}
+.panel p.hint{font-size:12px;color:var(--pencil);margin-bottom:10px}
+textarea{
+  font:inherit;font-size:12.5px;line-height:1.55;width:100%;min-height:190px;
+  background:var(--paper);color:var(--ink);
+  border:2px solid var(--ink);border-radius:8px;padding:10px;resize:vertical;
+}
+.panelrow{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.gap{flex:1}
+
+.job{
+  display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;
+  padding-bottom:28px;margin-bottom:28px;border-bottom:2px dashed var(--pencil);
+}
+@media (max-width:640px){ .job{grid-template-columns:1fr} }
+.side h3{font-size:11px;font-weight:normal;color:var(--pencil);margin-bottom:8px;letter-spacing:.08em;text-transform:uppercase}
+.stack{position:relative;filter:drop-shadow(2px 4px 0 var(--shadow))}
+.seg{position:relative}
+.seg+.seg{margin-top:-2px}
+.stack img{display:block;width:100%;height:auto;aspect-ratio:auto 3/1;background:#fff;border:2px solid var(--ink)}
+.seg+.seg::after{
+  content:"";position:absolute;top:-8px;left:50%;width:54px;height:16px;
+  background:var(--tape);border:1px solid rgba(35,38,46,.25);
+}
+.seg:nth-child(2)::after{transform:translateX(-140%) rotate(-6deg)}
+.seg:nth-child(3)::after{transform:translateX(40%) rotate(5deg)}
+.out img{display:block;width:100%;height:auto;background:#fff;border:2px solid var(--ink);filter:drop-shadow(2px 4px 0 var(--shadow))}
+.empty{
+  border:2px dashed var(--pencil);border-radius:10px;
+  min-height:160px;display:grid;place-items:center;padding:18px;
+  font-size:12px;color:var(--pencil);text-align:center;line-height:1.6;
+}
+.empty.bad{border-color:var(--red);color:var(--red)}
+.usage{font-size:11px;color:var(--pencil);margin-top:6px}
+
+.lock{max-width:420px;margin:60px auto}
+.lock[hidden]{display:none}
+.lock form{display:flex;gap:8px;margin-top:6px}
+.lock input{
+  font:inherit;font-size:14px;flex:1;min-width:0;
+  background:var(--paper);color:var(--ink);
+  border:2px solid var(--ink);border-radius:8px;padding:8px 10px;
+}
+.lock input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.lockmsg{font-size:12px;color:var(--red);margin-top:8px;min-height:1.2em}
+body.locked main{display:none}
+.side .wordbtn{margin-top:10px}
+#more{margin:10px auto 0;display:block}
+#more[hidden]{display:none} /* the id rule above outranks the UA [hidden] rule */
+.note{font-size:13px;color:var(--pencil)}
+</style>
+<script>
+document.documentElement.dataset.theme =
+  localStorage.getItem("hbl-theme") ||
+  (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body class="locked"><!-- starts locked; JS clears it, so a script failure stays shut -->
+<main>
+  <h1>The <em>Lab</em></h1>
+  <p class="strap">Send a finished character to an image model and ask it to join the three parts into one figure.</p>
+  <p class="warn">
+    Unlinked, password-gated scratch page. Every join costs real money against the site's OpenAI key, so there's
+    a daily cap too. Results are kept per character — re-joining replaces the previous one.
+    <a href="/">Back to the game</a>.
+  </p>
+
+  <div class="panel">
+    <h2>The prompt</h2>
+    <p class="hint">Edit freely and re-run — this is the whole experiment. Saved in this browser.</p>
+    <textarea id="prompt" spellcheck="false"></textarea>
+    <div class="panelrow">
+      <button class="wordbtn" id="reset">Reset to default</button>
+      <span class="gap"></span>
+      <button class="wordbtn" id="theme"></button>
+    </div>
+  </div>
+
+  <div id="jobs"></div>
+  <p class="note" id="empty" hidden>No finished characters yet.</p>
+  <button class="wordbtn" id="more" hidden>More</button>
+</main>
+
+<div class="panel lock" id="lock" hidden>
+  <h2>Locked</h2>
+  <p class="hint">This page spends money, so it wants the password from <code>LAB_PASSWORD</code>.</p>
+  <form id="lockform">
+    <input type="password" id="pw" autocomplete="current-password" aria-label="lab password">
+    <button class="wordbtn" type="submit">Unlock</button>
+  </form>
+  <p class="lockmsg" id="lockmsg"></p>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+/* ---------- gate ----------
+   Cosmetic on its own — lab.html is a static file and anyone can read it.
+   The real check is server-side on /api/lab-upload and /join; this just
+   avoids showing a UI whose buttons would all 401. */
+let LABKEY = sessionStorage.getItem("hbl-lab-key") || "";
+const keyed = (h = {}) => ({ ...h, "x-lab-key": LABKEY });
+
+async function checkKey(k){
+  const r = await fetch("/api/lab-check", { headers: { "x-lab-key": k } });
+  return r.ok ? { ok: true } : await r.json().catch(() => ({ error: "Locked." }));
+}
+function lock(msg){
+  document.body.classList.add("locked");
+  $("lock").hidden = false;
+  $("lockmsg").textContent = msg || "";
+  $("pw").focus();
+}
+function unlock(){
+  document.body.classList.remove("locked");
+  $("lock").hidden = true;
+}
+$("lockform").onsubmit = async (e) => {
+  e.preventDefault();
+  const k = $("pw").value;
+  $("lockmsg").textContent = "Checking…";
+  const res = await checkKey(k);
+  if (!res.ok) return void ($("lockmsg").textContent = res.error || "Wrong password.");
+  LABKEY = k;
+  sessionStorage.setItem("hbl-lab-key", k);
+  unlock();
+  start();
+};
+
+const DEFAULT_PROMPT =
+`This is a single character drawn by three different people on three separate strips of paper, stacked head over body over legs. Redraw it as one continuous figure: connect the neck to the head and the hips to the body so the parts flow into each other, and remove the horizontal seams where the strips meet.
+
+Keep the original drawing exactly as it is in every other respect. Preserve the same shaky hand-drawn pen lines, the same line weights and pen colours, the same flat white paper background, and the same naive, amateur, doodled character. Do not smooth, tidy, polish, shade, render or professionalise the artwork. Do not add texture, gradients, backgrounds or extra detail. Every feature the three artists drew must stay recognisably theirs and stay where they put it.
+
+The result should look like the same drawing redrawn by the same hands on one continuous sheet of paper, with only the joins altered.`;
+
+$("prompt").value = localStorage.getItem("hbl-lab-prompt") || DEFAULT_PROMPT;
+$("prompt").oninput = () => localStorage.setItem("hbl-lab-prompt", $("prompt").value);
+$("reset").onclick = () => {
+  $("prompt").value = DEFAULT_PROMPT;
+  localStorage.setItem("hbl-lab-prompt", DEFAULT_PROMPT);
+};
+
+/* ---------- theme ---------- */
+function paintThemeBtn(){
+  $("theme").textContent =
+    document.documentElement.dataset.theme === "dark" ? "☀ light" : "☾ dark";
+}
+paintThemeBtn();
+$("theme").onclick = () => {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("hbl-theme", t);
+  paintThemeBtn();
+};
+
+/* ---------- flatten a character into one tall PNG ---------- */
+const load = (src) => new Promise((res, rej) => {
+  const im = new Image();
+  im.onload = () => res(im);
+  im.onerror = () => rej(new Error("couldn't load " + src));
+  im.src = src; // same-origin, so the canvas stays untainted
+});
+
+async function composite(c){
+  const imgs = await Promise.all(["head","body","legs"].map(k => load(c[k])));
+  // parts are all 1080 wide today, but old and new ones differ in height
+  const w = Math.max(...imgs.map(i => i.naturalWidth));
+  const hs = imgs.map(i => Math.round(i.naturalHeight * (w / i.naturalWidth)));
+  const h = hs.reduce((a,b) => a+b, 0);
+
+  const a = document.createElement("canvas");
+  a.width = w; a.height = h;
+  const actx = a.getContext("2d");
+  actx.fillStyle = "#fff"; actx.fillRect(0,0,w,h);
+  let y = 0;
+  imgs.forEach((im,i) => { actx.drawImage(im, 0, y, w, hs[i]); y += hs[i]; });
+
+  // gpt-image wants both edges to be multiples of 16; keeping the long edge at
+  // 1536 also keeps the input-token cost sane
+  const k = Math.min(1, 1536 / Math.max(w,h));
+  const snap = (n) => Math.max(256, Math.round(n*k/16)*16);
+  const b = document.createElement("canvas");
+  b.width = snap(w); b.height = snap(h);
+  const bctx = b.getContext("2d");
+  bctx.imageSmoothingQuality = "high";
+  bctx.fillStyle = "#fff"; bctx.fillRect(0,0,b.width,b.height);
+  bctx.drawImage(a, 0, 0, b.width, b.height);
+  return b.toDataURL("image/png");
+}
+
+/* ---------- one character ---------- */
+function jobEl(c){
+  const row = document.createElement("div");
+  row.className = "job";
+
+  const left = document.createElement("div");
+  left.className = "side";
+  left.innerHTML = "<h3>As drawn</h3>";
+  const stack = document.createElement("div");
+  stack.className = "stack";
+  for (const k of ["head","body","legs"]){
+    const seg = document.createElement("div");
+    seg.className = "seg";
+    const img = document.createElement("img");
+    img.src = c[k]; img.alt = ""; img.loading = "lazy";
+    seg.appendChild(img);
+    stack.appendChild(seg);
+  }
+  left.appendChild(stack);
+
+  const right = document.createElement("div");
+  right.className = "side out";
+  right.innerHTML = "<h3>Joined up</h3>";
+  const slot = document.createElement("div");
+  const btn = document.createElement("button");
+  btn.className = "wordbtn";
+  btn.textContent = "Join it up";
+  right.append(slot, btn);
+
+  const say = (text, bad) => {
+    slot.innerHTML = "";
+    const d = document.createElement("div");
+    d.className = "empty" + (bad ? " bad" : "");
+    d.textContent = text;
+    slot.appendChild(d);
+  };
+  const showImg = (src, job) => {
+    slot.innerHTML = "";
+    const a = document.createElement("a");
+    a.href = src; a.target = "_blank"; a.rel = "noopener";
+    const img = document.createElement("img");
+    img.src = src; img.alt = "AI-joined version of this character";
+    a.appendChild(img);
+    slot.appendChild(a);
+    const u = job?.usage;
+    if (u){
+      const p = document.createElement("p");
+      p.className = "usage";
+      p.textContent = `${job.model} · ${u.input_tokens ?? "?"} in / ${u.output_tokens ?? "?"} out tokens`;
+      slot.appendChild(p);
+    }
+  };
+
+  say("Not joined yet.");
+
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = "Working…";
+    say("Sending to the model. This usually takes 20–60 seconds.");
+    try{
+      const img = await composite(c);
+      // the image goes up through the sync endpoint (6MB); /join is invoked
+      // asynchronously and only accepts 256KB, so it just gets the key
+      const up = await fetch("/api/lab-upload", {
+        method: "POST",
+        headers: keyed({ "content-type": "application/json" }),
+        body: JSON.stringify({ img }),
+      }).then(r => r.json());
+      if (!up.key) throw new Error(up.error || "couldn't upload the drawing");
+
+      const r = await fetch("/join", {
+        method: "POST",
+        headers: keyed({ "content-type": "application/json" }),
+        body: JSON.stringify({ id: c.id, imgKey: up.key, prompt: $("prompt").value }),
+      });
+      if (!r.ok && r.status !== 202) throw new Error("couldn't start the job (HTTP " + r.status + ")");
+      const job = await poll(c.id);
+      if (job.status === "done"){ showImg(job.img, job); btn.textContent = "Join it again"; }
+      else { say(job.error || "It failed.", true); btn.textContent = "Try again"; }
+    }catch(e){
+      say(String(e.message || e), true);
+      btn.textContent = "Try again";
+    }
+    btn.disabled = false;
+  };
+
+  row.append(left, right);
+  row._show = (job) => {
+    if (!job) return;
+    if (job.status === "done"){ showImg(job.img, job); btn.textContent = "Join it again"; }
+    else if (job.status === "error"){ say(job.error || "It failed.", true); btn.textContent = "Try again"; }
+  };
+  return row;
+}
+
+async function poll(id){
+  for (let i = 0; i < 150; i++){                       // ~5 minutes
+    await new Promise(r => setTimeout(r, 2000));
+    const r = await fetch("/api/lab?ids=" + encodeURIComponent(id)).then(r => r.json());
+    const job = r.jobs[id];
+    if (job && job.status !== "pending") return job;
+  }
+  return { status: "error", error: "Gave up waiting after five minutes." };
+}
+
+/* ---------- list ---------- */
+let cursor = null;
+async function loadPage(){
+  const q = cursor ? "?cursor=" + encodeURIComponent(cursor) : "";
+  const r = await fetch("/api/gallery" + q).then(r => r.json());
+  const rows = {};
+  for (const c of r.chars){
+    const el = jobEl(c);
+    rows[c.id] = el;
+    $("jobs").appendChild(el);
+  }
+  cursor = r.cursor;
+  $("more").hidden = !cursor;
+  $("empty").hidden = $("jobs").children.length > 0;
+
+  // hydrate anything already joined in an earlier visit
+  const ids = r.chars.map(c => c.id);
+  if (ids.length){
+    const j = await fetch("/api/lab?ids=" + ids.map(encodeURIComponent).join(",")).then(r => r.json());
+    for (const [id, job] of Object.entries(j.jobs)) rows[id]?._show(job);
+  }
+}
+$("more").onclick = loadPage;
+
+let started = false;
+function start(){
+  if (started) return;
+  started = true;
+  loadPage();
+}
+
+(async () => {
+  if (!LABKEY) return lock();
+  const res = await checkKey(LABKEY);
+  if (!res.ok){
+    sessionStorage.removeItem("hbl-lab-key");
+    LABKEY = "";
+    return lock(res.error);
+  }
+  unlock();
+  start();
+})();
+</script>
+</body>
+</html>

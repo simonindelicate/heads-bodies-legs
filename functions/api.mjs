@@ -1,5 +1,5 @@
 import { getStore } from "@netlify/blobs";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 
 export const config = { path: "/api/*" };
 
@@ -16,6 +16,17 @@ const j = (obj, status = 200) =>
 // lexicographic sort ascending = newest first; reversed = oldest first
 const invTs = () => String(1e13 - Date.now()).padStart(13, "0");
 const whoTag = (key) => key.split("/")[2].split("-")[1];
+
+// Lab gate. lab.html is a static file, so hiding it proves nothing — the check
+// that matters is here, on the endpoints that cost money. Fails closed: with no
+// LAB_PASSWORD set, nothing can spend.
+// trimmed both sides: HTTP strips whitespace around header values anyway, so an
+// env var with a stray trailing space would otherwise never match
+const labAuthed = (req) => {
+  const want = Buffer.from((process.env.LAB_PASSWORD || "").trim());
+  const got = Buffer.from((req.headers.get("x-lab-key") || "").trim());
+  return want.length > 0 && want.length === got.length && timingSafeEqual(want, got);
+};
 
 const iurl = (k) => "/api/img/" + k.slice(2);
 const pub = (key, c) => ({
@@ -139,6 +150,55 @@ export default async (req) => {
       chars,
       cursor: keys.length > start + 12 ? page[page.length - 1] : null,
     });
+  }
+
+  // ---- lab: stash a composited character ahead of the join (see lab.html)
+  // this sync function accepts 6MB, but the background function that does the
+  // actual join is capped at a 256KB *request* payload, so the image can't
+  // travel with the job — only its key can
+  if (path === "lab-upload" && req.method === "POST") {
+    if (!labAuthed(req)) return j({ error: "locked" }, 401);
+    let body;
+    try {
+      body = await req.json();
+    } catch {
+      return j({ error: "bad request" }, 400);
+    }
+    const { img } = body || {};
+    if (
+      typeof img !== "string" ||
+      !img.startsWith("data:image/png;base64,") ||
+      img.length > 5_000_000
+    )
+      return j({ error: "bad image" }, 400);
+    const key = `t/${randomUUID()}`;
+    await s.set(key, Buffer.from(img.slice("data:image/png;base64,".length), "base64"));
+    return j({ key });
+  }
+
+  // ---- lab: is this password right? (lets the page lock its own UI)
+  if (path === "lab-check") {
+    if (!labAuthed(req))
+      return j(
+        { error: process.env.LAB_PASSWORD ? "Wrong password." : "LAB_PASSWORD is not set on this deploy." },
+        401,
+      );
+    return j({ ok: true });
+  }
+
+  // ---- lab: status of AI join jobs, keyed by character id (see lab.html)
+  if (path === "lab") {
+    const ids = (url.searchParams.get("ids") || "")
+      .split(",")
+      .filter((x) => x.startsWith("c/"))
+      .slice(0, 24);
+    const jobs = {};
+    for (const id of ids) {
+      const rec = await s.get("j/" + id.replace(/\//g, "_"), { type: "json" });
+      if (!rec) continue;
+      jobs[id] = rec.status === "done" ? { ...rec, img: iurl(rec.img) } : rec;
+    }
+    return j({ jobs });
   }
 
   // ---- characters this visitor contributed to

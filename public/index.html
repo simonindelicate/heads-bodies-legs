@@ -197,6 +197,7 @@ figure.char .seg:nth-child(3)::after{transform:translateX(40%) rotate(5deg)}
 
 .note{font-size:14px;color:var(--ink);opacity:.75;transform:rotate(-.3deg)}
 #more{margin:30px auto 0;display:block}
+#more[hidden]{display:none} /* the id rule above outranks the UA [hidden] rule */
 section[hidden]{display:none}
 .gallery-head{margin-bottom:20px}
 
