@@ -85,6 +85,18 @@ textarea{
 }
 .empty.bad{border-color:var(--red);color:var(--red)}
 .usage{font-size:11px;color:var(--pencil);margin-top:6px}
+
+.lock{max-width:420px;margin:60px auto}
+.lock[hidden]{display:none}
+.lock form{display:flex;gap:8px;margin-top:6px}
+.lock input{
+  font:inherit;font-size:14px;flex:1;min-width:0;
+  background:var(--paper);color:var(--ink);
+  border:2px solid var(--ink);border-radius:8px;padding:8px 10px;
+}
+.lock input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.lockmsg{font-size:12px;color:var(--red);margin-top:8px;min-height:1.2em}
+body.locked main{display:none}
 .side .wordbtn{margin-top:10px}
 #more{margin:10px auto 0;display:block}
 #more[hidden]{display:none} /* the id rule above outranks the UA [hidden] rule */
@@ -96,13 +108,14 @@ document.documentElement.dataset.theme =
   (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 </script>
 </head>
-<body>
+<body class="locked"><!-- starts locked; JS clears it, so a script failure stays shut -->
 <main>
   <h1>The <em>Lab</em></h1>
   <p class="strap">Send a finished character to an image model and ask it to join the three parts into one figure.</p>
   <p class="warn">
-    Unlinked scratch page. Every join costs real money against the site's OpenAI key, so there's a daily cap.
-    Results are kept per character — re-joining replaces the previous one. <a href="/">Back to the game</a>.
+    Unlinked, password-gated scratch page. Every join costs real money against the site's OpenAI key, so there's
+    a daily cap too. Results are kept per character — re-joining replaces the previous one.
+    <a href="/">Back to the game</a>.
   </p>
 
   <div class="panel">
@@ -121,8 +134,51 @@ document.documentElement.dataset.theme =
   <button class="wordbtn" id="more" hidden>More</button>
 </main>
 
+<div class="panel lock" id="lock" hidden>
+  <h2>Locked</h2>
+  <p class="hint">This page spends money, so it wants the password from <code>LAB_PASSWORD</code>.</p>
+  <form id="lockform">
+    <input type="password" id="pw" autocomplete="current-password" aria-label="lab password">
+    <button class="wordbtn" type="submit">Unlock</button>
+  </form>
+  <p class="lockmsg" id="lockmsg"></p>
+</div>
+
 <script>
 const $ = (id) => document.getElementById(id);
+
+/* ---------- gate ----------
+   Cosmetic on its own — lab.html is a static file and anyone can read it.
+   The real check is server-side on /api/lab-upload and /join; this just
+   avoids showing a UI whose buttons would all 401. */
+let LABKEY = sessionStorage.getItem("hbl-lab-key") || "";
+const keyed = (h = {}) => ({ ...h, "x-lab-key": LABKEY });
+
+async function checkKey(k){
+  const r = await fetch("/api/lab-check", { headers: { "x-lab-key": k } });
+  return r.ok ? { ok: true } : await r.json().catch(() => ({ error: "Locked." }));
+}
+function lock(msg){
+  document.body.classList.add("locked");
+  $("lock").hidden = false;
+  $("lockmsg").textContent = msg || "";
+  $("pw").focus();
+}
+function unlock(){
+  document.body.classList.remove("locked");
+  $("lock").hidden = true;
+}
+$("lockform").onsubmit = async (e) => {
+  e.preventDefault();
+  const k = $("pw").value;
+  $("lockmsg").textContent = "Checking…";
+  const res = await checkKey(k);
+  if (!res.ok) return void ($("lockmsg").textContent = res.error || "Wrong password.");
+  LABKEY = k;
+  sessionStorage.setItem("hbl-lab-key", k);
+  unlock();
+  start();
+};
 
 const DEFAULT_PROMPT =
 `This is a single character drawn by three different people on three separate strips of paper, stacked head over body over legs. Redraw it as one continuous figure: connect the neck to the head and the hips to the body so the parts flow into each other, and remove the horizontal seams where the strips meet.
@@ -250,14 +306,14 @@ function jobEl(c){
       // asynchronously and only accepts 256KB, so it just gets the key
       const up = await fetch("/api/lab-upload", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: keyed({ "content-type": "application/json" }),
         body: JSON.stringify({ img }),
       }).then(r => r.json());
       if (!up.key) throw new Error(up.error || "couldn't upload the drawing");
 
       const r = await fetch("/join", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: keyed({ "content-type": "application/json" }),
         body: JSON.stringify({ id: c.id, imgKey: up.key, prompt: $("prompt").value }),
       });
       if (!r.ok && r.status !== 202) throw new Error("couldn't start the job (HTTP " + r.status + ")");
@@ -313,7 +369,25 @@ async function loadPage(){
   }
 }
 $("more").onclick = loadPage;
-loadPage();
+
+let started = false;
+function start(){
+  if (started) return;
+  started = true;
+  loadPage();
+}
+
+(async () => {
+  if (!LABKEY) return lock();
+  const res = await checkKey(LABKEY);
+  if (!res.ok){
+    sessionStorage.removeItem("hbl-lab-key");
+    LABKEY = "";
+    return lock(res.error);
+  }
+  unlock();
+  start();
+})();
 </script>
 </body>
 </html>

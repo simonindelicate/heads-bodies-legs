@@ -1,5 +1,5 @@
 import { getStore } from "@netlify/blobs";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 
 // Background function: returns 202 immediately and then runs for up to 15
 // minutes, which is what image editing needs. Nothing it does after the 202
@@ -15,6 +15,14 @@ const jobKey = (id) => "j/" + id.replace(/\//g, "_");
 const MODEL = process.env.LAB_MODEL || "gpt-image-2";
 const DAILY_CAP = Number(process.env.LAB_DAILY_CAP || 50);
 
+// deliberately duplicated from api.mjs: Netlify bundles each function
+// separately, and this is the endpoint that actually spends money
+const labAuthed = (req) => {
+  const want = Buffer.from((process.env.LAB_PASSWORD || "").trim());
+  const got = Buffer.from((req.headers.get("x-lab-key") || "").trim());
+  return want.length > 0 && want.length === got.length && timingSafeEqual(want, got);
+};
+
 export default async (req) => {
   const s = store();
   let id = null;
@@ -26,6 +34,10 @@ export default async (req) => {
   };
 
   try {
+    // before anything else, and before any record is written: an unauthorised
+    // caller shouldn't be able to touch job state at all
+    if (!labAuthed(req)) return new Response("locked", { status: 401 });
+
     const body = await req.json();
     id = typeof body?.id === "string" && body.id.startsWith("c/") ? body.id : null;
     if (!id) return new Response("bad id", { status: 400 });
